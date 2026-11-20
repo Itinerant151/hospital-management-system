@@ -135,7 +135,7 @@ function MedicalRecord({ patientId, onBack, canEdit = false }) {
           <div>
             <h2 className="panel-title">{patient.name}</h2>
             <p className="muted">
-              Patient ID: {patient.id || 'Not available'}
+              Patient ID: {patient.patientNumber || 'Not available'}
             </p>
           </div>
 

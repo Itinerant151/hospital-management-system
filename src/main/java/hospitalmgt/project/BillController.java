@@ -349,7 +349,7 @@ public class BillController {
         result.put("hmoMemberNumber", bill.getHmoMemberNumber());
         result.put("reference", bill.getHmoPaymentReference());
         result.put("patientName", patient == null ? "Unknown patient" : patient.getName());
-        result.put("patientCode", "MC-" + patientId.substring(Math.max(0, patientId.length() - 8)).toUpperCase());
+        result.put("patientCode", patientCode(patient, patientId));
         result.put("items", bill.getItems());
         result.put("total", bill.getTotal());
         result.put("hmoCoveragePercent", bill.getHmoCoveragePercent());
@@ -389,7 +389,7 @@ public class BillController {
         result.put("receiptNumber", chosen.getReceiptNumber());
         result.put("paidAt", chosen.getPaidAt());
         result.put("patientName", patient == null ? "Unknown patient" : patient.getName());
-        result.put("patientCode", "MC-" + patientId.substring(Math.max(0, patientId.length() - 8)).toUpperCase());
+        result.put("patientCode", patientCode(patient, patientId));
         result.put("items", bill.getItems());
         result.put("total", bill.getTotal());
         result.put("hmoProvider", bill.getHmoProvider());
@@ -413,6 +413,14 @@ public class BillController {
         request.setAttribute("auditDetail", "Bill " + id + " deleted");
         billRepository.deleteById(id);
         return ResponseEntity.ok().build();
+    }
+
+    // The patient's hospital ID on a receipt: the short patient number (falls back to the old code)
+    private String patientCode(Patient patient, String patientId) {
+        if (patient != null && patient.getPatientNumber() != null && patient.getPatientNumber() > 0) {
+            return String.valueOf(patient.getPatientNumber());
+        }
+        return "MC-" + patientId.substring(Math.max(0, patientId.length() - 8)).toUpperCase();
     }
 
     // The extra charge lines staff typed in, checked before anything is saved

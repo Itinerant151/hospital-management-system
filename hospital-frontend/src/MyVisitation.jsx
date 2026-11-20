@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import api from './api';
 import { useConfirm } from './ConfirmDialog';
 import { formatDateTime } from './format';
+import { todayLagos, futureSlots, pastDateMessage } from './dates';
 
 const TIME_SLOTS = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'];
 
@@ -15,6 +16,11 @@ function MyVisitation() {
   const [visitDate, setVisitDate] = useState('');
   const [timeSlot, setTimeSlot] = useState('');
   const [error, setError] = useState('');
+
+  const dateError = pastDateMessage(visitDate);
+  // For today, hours that have already passed are not offered
+  const slots = futureSlots(TIME_SLOTS, visitDate);
+  const noSlotsToday = Boolean(visitDate && !dateError && slots.length === 0);
 
   const fetchVisits = async () => {
     const [mine, making] = await Promise.all([
@@ -32,6 +38,10 @@ function MyVisitation() {
   const bookVisit = async (e) => {
     e.preventDefault();
     setError('');
+    if (dateError) {
+      setError(dateError);
+      return;
+    }
     try {
       await api.post('/api/visitation', { visitorName, phoneNumber, relation, visitDate, timeSlot });
       setVisitorName('');
@@ -75,13 +85,33 @@ function MyVisitation() {
           </label>
           <label className="field">
             <span>Visit date</span>
-            <input type="date" value={visitDate} onChange={(e) => setVisitDate(e.target.value)} required />
+            <input
+              type="date"
+              min={todayLagos()}
+              value={visitDate}
+              onChange={(e) => {
+                setVisitDate(e.target.value);
+                setTimeSlot('');
+              }}
+              aria-invalid={dateError ? 'true' : undefined}
+              required
+            />
+            {dateError && (
+              <small className="field-error" role="alert">
+                {dateError}
+              </small>
+            )}
           </label>
           <label className="field">
             <span>Time slot</span>
-            <select value={timeSlot} onChange={(e) => setTimeSlot(e.target.value)} required>
-              <option value="">Select a time</option>
-              {TIME_SLOTS.map((slot) => (
+            <select
+              value={timeSlot}
+              onChange={(e) => setTimeSlot(e.target.value)}
+              required
+              disabled={Boolean(dateError) || noSlotsToday}
+            >
+              <option value="">{noSlotsToday ? 'No times left today. Pick another day' : 'Select a time'}</option>
+              {slots.map((slot) => (
                 <option key={slot} value={slot}>
                   {slot}
                 </option>

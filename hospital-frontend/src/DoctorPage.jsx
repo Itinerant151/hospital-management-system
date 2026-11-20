@@ -14,11 +14,13 @@ import Wards from './Wards';
 import LaboratoryTests from './LaboratoryTests';
 import DoctorLaboratoryOrders from './DoctorLaboratoryOrders';
 import DoctorLaboratoryResults from './DoctorLaboratoryResults';
+import WaitingRoom from './WaitingRoom';
 import Overlay from './Overlay';
 
 const BASE_NAV = [
   { key: 'dashboard', label: 'Dashboard' },
   { key: 'patients', label: 'My patients' },
+  { key: 'waiting', label: 'Waiting room' },
   { key: 'prescriptions', label: 'Prescriptions' },
   { key: 'emergency', label: 'Emergency Patients' },
   { key: 'wards', label: 'Wards and beds' },
@@ -156,9 +158,9 @@ function DoctorPage({ onLogout }) {
 
   const nav = isVisiting
     ? [
-        ...BASE_NAV.slice(0, 5),
+        ...BASE_NAV.slice(0, 6),
         VISITING_ITEM,
-        ...BASE_NAV.slice(5),
+        ...BASE_NAV.slice(6),
       ]
     : BASE_NAV;
 
@@ -210,6 +212,8 @@ function DoctorPage({ onLogout }) {
       {activeTab === 'emergency' && (
         <EmergencyPatients />
       )}
+
+      {activeTab === 'waiting' && <WaitingRoom />}
 
       {activeTab === 'prescriptions' && (
         <DoctorPrescriptions

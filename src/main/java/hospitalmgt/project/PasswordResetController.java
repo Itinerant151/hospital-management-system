@@ -93,6 +93,9 @@ public class PasswordResetController {
         user.setPassword(passwordEncoder.encode(newPassword));
         // A reset means the person chose this password themselves, so it is no longer a temporary one
         user.setTemporaryPassword(false);
+        // Resetting the password also lifts any login lockout
+        user.setFailedLoginAttempts(0);
+        user.setLockedUntil(null);
         userRepository.save(user);
         request.setAttribute("auditActor", user.getUsername());
         request.setAttribute("auditRole", user.getRole());

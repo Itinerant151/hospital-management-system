@@ -34,6 +34,7 @@ public class DashboardController {
     @Autowired private AuditLogRepository auditLogRepository;
     @Autowired private LaboratoryOrderRepository laboratoryOrderRepository;
     @Autowired private LaboratoryTestRepository laboratoryTestRepository;
+    @Autowired private ProfilePhotoRepository profilePhotoRepository;
 
     @GetMapping("/me")
     public Map<String, Object> me(HttpServletRequest request) {
@@ -64,7 +65,9 @@ public class DashboardController {
                 card(cards, "Patients", patientRepository.count(), "number");
                 card(cards, "Doctors", doctorRepository.count(), "number");
                 card(cards, "Appointments today", countToday(appointments, today), "number");
-                card(cards, "Total appointments", appointments.size(), "number");
+                card(cards, "Awaiting approval", countPending(appointments), "number");
+                card(cards, "Passport photos awaiting approval", pendingPhotos(true), "number");
+                card(cards, "Total appointments", appointments.stream().filter(this::isReal).count(), "number");
                 card(cards, "Payments collected", collected(bills), "money");
                 card(cards, "Patient balances owed", patientBalances(bills), "money");
                 card(cards, "HMO payments owed", hmoOwed(bills), "money");
@@ -88,6 +91,8 @@ public class DashboardController {
                 List<CheckIn> inside = checkInRepository.findByStatus("Checked In");
 
                 card(cards, "Appointments today", countToday(appointments, today), "number");
+                card(cards, "Awaiting approval", countPending(appointments), "number");
+                card(cards, "Passport photos awaiting approval", pendingPhotos(false), "number");
                 card(cards, "Patients checked in", inside.stream().filter(c -> "PATIENT".equals(c.getType())).count(), "number");
                 card(cards, "Staff checked in", inside.stream().filter(c -> "STAFF".equals(c.getType())).count(), "number");
                 card(cards, "Visitors in building", visitorsIn(), "number");
@@ -261,6 +266,13 @@ public class DashboardController {
         return bills.stream().filter(b -> b.getHmoCoveredAmount() > 0 && "PENDING".equals(b.getClaimStatus())).count();
     }
 
+    // Passport photos waiting for approval. Admin counts patients and staff; reception counts patients only.
+    private long pendingPhotos(boolean admin) {
+        return profilePhotoRepository.findByPendingImageNotNull().stream()
+                .filter(p -> admin || "PATIENT".equals(p.getOwnerType()))
+                .count();
+    }
+
     private long visitorsIn() {
         return visitorRepository.findAll().stream().filter(v -> "Checked In".equals(v.getStatus())).count();
     }
@@ -284,8 +296,18 @@ public class DashboardController {
         return status == null ? "Unknown" : status;
     }
 
+    // A real appointment is one that was approved. Requests waiting for approval or rejected do not count.
+    private boolean isReal(Appointment a) {
+        return !"Pending".equals(a.getStatus()) && !"Rejected".equals(a.getStatus());
+    }
+
+    private long countPending(List<Appointment> list) {
+        return list.stream().filter(a -> "Pending".equals(a.getStatus())).count();
+    }
+
     private boolean isToday(Appointment a, String today) {
-        return a.getAppointmentDate() != null && a.getAppointmentDate().startsWith(today) && !"Cancelled".equals(a.getStatus());
+        return a.getAppointmentDate() != null && a.getAppointmentDate().startsWith(today)
+                && !"Cancelled".equals(a.getStatus()) && isReal(a);
     }
 
     private long countToday(List<Appointment> list, String today) {

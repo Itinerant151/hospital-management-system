@@ -4,6 +4,7 @@ import StatusBadge from './StatusBadge';
 import { formatDateTime } from './format';
 import { formatNaira } from './currency';
 import { ALL_SLOTS, allowedTimes, describeSchedule } from './visiting';
+import { todayLagos, futureSlots, pastDateMessage } from './dates';
 import { useConfirm } from './ConfirmDialog';
 
 function MyAppointments() {
@@ -17,6 +18,7 @@ function MyAppointments() {
   const [reason, setReason] = useState('');
   const [bookedTimes, setBookedTimes] = useState([]);
   const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
 
   useEffect(() => {
     fetchAppointments();
@@ -25,7 +27,7 @@ function MyAppointments() {
   }, []);
 
   useEffect(() => {
-    if (doctorId && date) {
+    if (doctorId && date && !pastDateMessage(date)) {
       fetchAvailability();
     } else {
       setBookedTimes([]);
@@ -56,12 +58,21 @@ function MyAppointments() {
 
   // A visiting doctor only offers the hours in their weekly schedule
   const visiting = visitingList.find((v) => v.doctorId === doctorId);
-  const slots = visiting ? allowedTimes(visiting, date) : ALL_SLOTS;
-  const noVisitingHours = Boolean(visiting && date && slots.length === 0);
+  const dateError = pastDateMessage(date);
+  const scheduled = visiting ? allowedTimes(visiting, date) : ALL_SLOTS;
+  // For today, hours that have already passed are not offered
+  const slots = futureSlots(scheduled, date);
+  const noVisitingHours = Boolean(visiting && date && !dateError && scheduled.length === 0);
+  const noTimesLeftToday = Boolean(date && !dateError && scheduled.length > 0 && slots.length === 0);
 
   const bookAppointment = async (e) => {
     e.preventDefault();
     setError('');
+    setMessage('');
+    if (dateError) {
+      setError(dateError);
+      return;
+    }
     try {
       await api.post('/appointments', {
         doctorId,
@@ -73,15 +84,22 @@ function MyAppointments() {
       setDate('');
       setTime('');
       setReason('');
+      setMessage('Request sent. The hospital will review it, and you will get a notification when it is approved or rejected.');
       fetchAppointments();
     } catch (err) {
       setError(err.response?.data?.message || 'Could not book appointment. That time may already be taken.');
     }
   };
 
-  const cancelAppointment = async (id) => {
-    if (!(await confirm('Cancel this appointment?', { title: 'Cancel appointment', confirmLabel: 'Yes, cancel it', cancelLabel: 'Keep it' }))) return;
-    await api.delete(`/appointments/${id}`);
+  const cancelAppointment = async (appt) => {
+    const isRequest = appt.status === 'Pending';
+    const ok = await confirm(isRequest ? 'Cancel this request?' : 'Cancel this appointment?', {
+      title: isRequest ? 'Cancel request' : 'Cancel appointment',
+      confirmLabel: 'Yes, cancel it',
+      cancelLabel: 'Keep it',
+    });
+    if (!ok) return;
+    await api.delete(`/appointments/${appt.id}`);
     fetchAppointments();
   };
 
@@ -94,11 +112,14 @@ function MyAppointments() {
     <div>
       <div className="page-head">
         <h1>My appointments</h1>
-        <p>Book a visit with a doctor and see your upcoming and past appointments.</p>
+        <p>
+          Ask for a visit with a doctor and see your upcoming and past appointments. The hospital confirms each
+          request after checking the doctor's field and availability.
+        </p>
       </div>
 
       <section className="panel">
-        <h2 className="panel-title">Book an appointment</h2>
+        <h2 className="panel-title">Request an appointment</h2>
         <form className="form-grid" onSubmit={bookAppointment}>
           <label className="field">
             <span>Doctor</span>
@@ -126,13 +147,20 @@ function MyAppointments() {
             <span>Date</span>
             <input
               type="date"
+              min={todayLagos()}
               value={date}
               onChange={(e) => {
                 setDate(e.target.value);
                 setTime('');
               }}
+              aria-invalid={dateError ? 'true' : undefined}
               required
             />
+            {dateError && (
+              <small className="field-error" role="alert">
+                {dateError}
+              </small>
+            )}
           </label>
 
           <label className="field">
@@ -141,14 +169,16 @@ function MyAppointments() {
               value={time}
               onChange={(e) => setTime(e.target.value)}
               required
-              disabled={!doctorId || !date || noVisitingHours}
+              disabled={!doctorId || !date || Boolean(dateError) || noVisitingHours || noTimesLeftToday}
             >
               <option value="">
                 {noVisitingHours
                   ? 'This doctor does not visit on that day'
-                  : doctorId && date
-                    ? 'Select a time'
-                    : 'Pick a doctor and date first'}
+                  : noTimesLeftToday
+                    ? 'No times left today. Pick another day'
+                    : doctorId && date && !dateError
+                      ? 'Select a time'
+                      : 'Pick a doctor and date first'}
               </option>
               {slots.map((slot) => (
                 <option key={slot} value={slot} disabled={bookedTimes.includes(slot)}>
@@ -165,7 +195,7 @@ function MyAppointments() {
 
           <div className="form-actions">
             <button type="submit" className="btn btn-primary">
-              Book appointment
+              Request appointment
             </button>
           </div>
         </form>
@@ -178,6 +208,11 @@ function MyAppointments() {
         {error && (
           <p className="alert alert-error" role="alert" style={{ marginTop: '16px', marginBottom: 0 }}>
             {error}
+          </p>
+        )}
+        {message && (
+          <p className="alert alert-success" style={{ marginTop: '16px', marginBottom: 0 }}>
+            {message}
           </p>
         )}
       </section>
@@ -203,7 +238,7 @@ function MyAppointments() {
             {appointments.length === 0 && (
               <tr>
                 <td className="empty" colSpan="5">
-                  You have no appointments yet. Book one using the form above.
+                  You have no appointments yet. Request one using the form above.
                 </td>
               </tr>
             )}
@@ -214,15 +249,20 @@ function MyAppointments() {
                 <td>{appt.reason}</td>
                 <td>
                   <StatusBadge status={appt.status} />
+                  {appt.status === 'Rejected' && appt.decisionNote && (
+                    <div className="notif-meta">{appt.decisionNote}</div>
+                  )}
                 </td>
                 <td>
-                  <button
-                    type="button"
-                    className="btn btn-danger btn-sm"
-                    onClick={() => cancelAppointment(appt.id)}
-                  >
-                    Cancel appointment
-                  </button>
+                  {appt.status !== 'Rejected' && (
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      onClick={() => cancelAppointment(appt)}
+                    >
+                      {appt.status === 'Pending' ? 'Cancel request' : 'Cancel appointment'}
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}

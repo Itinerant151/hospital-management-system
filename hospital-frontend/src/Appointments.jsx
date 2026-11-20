@@ -3,15 +3,16 @@ import api from './api';
 import { formatDateTime } from './format';
 import { formatNaira } from './currency';
 import { ALL_SLOTS, allowedTimes, describeSchedule } from './visiting';
+import { todayLagos, nowTimeLagos, futureSlots, pastDateMessage } from './dates';
 import SearchFilter from './SearchFilter';
+import StatusBadge from './StatusBadge';
 import { useConfirm } from './ConfirmDialog';
 
-function todayString() {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
-}
+const REJECT_REASONS = [
+  'Doctor not available at that time',
+  "This doctor's field doesn't match the reason for the visit",
+  'Other',
+];
 
 function Appointments() {
   const confirm = useConfirm();
@@ -35,9 +36,14 @@ function Appointments() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
-  // Feedback for check-in and status changes
+  // Feedback for check-in, approvals and status changes
   const [actionError, setActionError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
+
+  // Rejecting a request: which one, and the reason the admin picks
+  const [rejectingId, setRejectingId] = useState(null);
+  const [rejectChoice, setRejectChoice] = useState('');
+  const [rejectNote, setRejectNote] = useState('');
 
   useEffect(() => {
     fetchAppointments();
@@ -47,7 +53,7 @@ function Appointments() {
   }, []);
 
   useEffect(() => {
-    if (canBook && doctorId && date) {
+    if (canBook && doctorId && date && !pastDateMessage(date)) {
       fetchAvailability();
     } else {
       setBookedTimes([]);
@@ -84,13 +90,21 @@ function Appointments() {
   // A visiting doctor only offers the hours in their weekly schedule
   const visiting = visitingList.find((v) => v.doctorId === doctorId);
   const selectedDoctor = doctors.find((d) => d.id === doctorId);
-  const slots = visiting ? allowedTimes(visiting, date) : ALL_SLOTS;
-  const noVisitingHours = Boolean(visiting && date && slots.length === 0);
+  const dateError = pastDateMessage(date);
+  const scheduled = visiting ? allowedTimes(visiting, date) : ALL_SLOTS;
+  // For today, hours that have already passed are not offered
+  const slots = futureSlots(scheduled, date);
+  const noVisitingHours = Boolean(visiting && date && !dateError && scheduled.length === 0);
+  const noTimesLeftToday = Boolean(date && !dateError && scheduled.length > 0 && slots.length === 0);
 
   const addAppointment = async (e) => {
     e.preventDefault();
     setError('');
     setMessage('');
+    if (dateError) {
+      setError(dateError);
+      return;
+    }
     try {
       await api.post('/appointments', {
         patientId,
@@ -146,11 +160,61 @@ function Appointments() {
     fetchAppointments();
   };
 
-  // Check-in is possible on the day of the appointment or later, until it is confirmed
+  // Approving a patient's request turns it into a normal scheduled appointment
+  const approve = async (appt) => {
+    setActionError('');
+    setActionMessage('');
+    try {
+      await api.put(`/appointments/${appt.id}/approve`);
+      setActionMessage(`Approved. ${getPatientName(appt.patientId)} has been notified.`);
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Could not approve the request.');
+    }
+    fetchAppointments();
+  };
+
+  const startReject = (appt) => {
+    setActionError('');
+    setActionMessage('');
+    setRejectingId(appt.id);
+    setRejectChoice('');
+    setRejectNote('');
+  };
+
+  const closeReject = () => {
+    setRejectingId(null);
+    setRejectChoice('');
+    setRejectNote('');
+  };
+
+  const submitReject = async (e) => {
+    e.preventDefault();
+    setActionError('');
+    setActionMessage('');
+    const note = rejectNote.trim();
+    const text = rejectChoice === 'Other' ? note : [rejectChoice, note].filter(Boolean).join(': ');
+    if (!text) {
+      setActionError('Write a short reason for the patient.');
+      return;
+    }
+    const target = appointments.find((a) => a.id === rejectingId);
+    try {
+      await api.put(`/appointments/${rejectingId}/reject`, { reason: text });
+      setActionMessage(`Rejected. ${target ? getPatientName(target.patientId) : 'The patient'} has been told why.`);
+      closeReject();
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Could not reject the request.');
+    }
+    fetchAppointments();
+  };
+
+  // Check-in is possible on the day of the appointment or later, once it has been approved
   const canCheckIn = (appt) =>
     !appt.attendanceConfirmed &&
     appt.status !== 'Cancelled' &&
-    (appt.appointmentDate || '').slice(0, 10) <= todayString();
+    appt.status !== 'Pending' &&
+    appt.status !== 'Rejected' &&
+    (appt.appointmentDate || '').slice(0, 10) <= todayLagos();
 
   const getPatientName = (id) => {
     const patient = patients.find((p) => p.id === id);
@@ -161,6 +225,35 @@ function Appointments() {
     const doctor = doctors.find((d) => d.id === id);
     return doctor ? doctor.name : 'Unknown';
   };
+
+  const getDoctorField = (id) => {
+    const doctor = doctors.find((d) => d.id === id);
+    return doctor ? doctor.specialization : '';
+  };
+
+  // What the admin needs to know about the doctor's availability for a request
+  const availabilityNote = (appt) => {
+    const v = visitingList.find((item) => item.doctorId === appt.doctorId);
+    if (!v) return { text: 'Regular doctor', warn: false };
+    const day = (appt.appointmentDate || '').slice(0, 10);
+    const hour = (appt.appointmentDate || '').slice(11, 16);
+    const base = `Visiting: ${describeSchedule(v.schedule)}`;
+    if (!v.active) return { text: `${base}. Bookings are paused`, warn: true };
+    if (allowedTimes(v, day).includes(hour)) return { text: `${base}. Within visiting hours`, warn: false };
+    return { text: `${base}. Outside visiting hours`, warn: true };
+  };
+
+  const timePassed = (appt) =>
+    (appt.appointmentDate || '').slice(0, 16) < `${todayLagos()}T${nowTimeLagos()}`;
+
+  const pending = useMemo(
+    () =>
+      appointments
+        .filter((a) => a.status === 'Pending')
+        .sort((a, b) => (a.appointmentDate || '').localeCompare(b.appointmentDate || '')),
+    [appointments]
+  );
+  const rejecting = appointments.find((a) => a.id === rejectingId);
 
   // Memoised so the search box does not re-run on every render
   const searchable = useMemo(
@@ -180,12 +273,128 @@ function Appointments() {
         <p>
           {canBook
             ? 'Book appointments for patients, check them in when they arrive, and track their status. Only patients who are checked in are charged the consultation fee.'
-            : 'See every appointment and its status. Appointments are booked by patients or by reception staff. Only patients who are checked in are charged the consultation fee.'}
+            : 'Approve or reject appointment requests from patients, and see every appointment and its status. Only patients who are checked in are charged the consultation fee.'}
         </p>
       </div>
 
       {actionMessage && <p className="alert alert-success">{actionMessage}</p>}
       {actionError && <p className="alert alert-error" role="alert">{actionError}</p>}
+
+      {(isAdmin || canBook) && (
+        <section className="panel">
+          <div className="list-head">
+            <h2 className="panel-title">Waiting for approval</h2>
+            <span className="count">
+              {pending.length} {pending.length === 1 ? 'request' : 'requests'}
+            </span>
+          </div>
+          <p className="muted" style={{ marginTop: 0 }}>
+            {isAdmin
+              ? "Check that the reason for the visit matches the doctor's field and that the doctor is available at that time."
+              : 'Patients ask for appointments themselves. The administrator approves or rejects each request.'}
+          </p>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Doctor</th>
+                  <th>Date and time</th>
+                  <th>Reason for visit</th>
+                  <th>Doctor availability</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pending.length === 0 && (
+                  <tr>
+                    <td className="empty" colSpan="6">
+                      No requests are waiting.
+                    </td>
+                  </tr>
+                )}
+                {pending.map((appt) => {
+                  const note = availabilityNote(appt);
+                  const passed = timePassed(appt);
+                  return (
+                    <tr key={appt.id}>
+                      <td>{getPatientName(appt.patientId)}</td>
+                      <td>
+                        {getDoctorName(appt.doctorId)}
+                        <br />
+                        <span className="muted">{getDoctorField(appt.doctorId)}</span>
+                      </td>
+                      <td>{formatDateTime(appt.appointmentDate)}</td>
+                      <td>{appt.reason}</td>
+                      <td>
+                        <span className={note.warn ? 'field-error' : 'muted'}>{note.text}</span>
+                        {passed && <div className="field-error">That time has already passed</div>}
+                      </td>
+                      <td>
+                        {isAdmin ? (
+                          <div className="row-actions">
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              disabled={passed}
+                              onClick={() => approve(appt)}
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              onClick={() => startReject(appt)}
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="muted">Waiting for the administrator</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {isAdmin && rejecting && (
+            <form className="form-grid" onSubmit={submitReject} style={{ marginTop: '18px' }}>
+              <label className="field">
+                <span>Why are you rejecting {getPatientName(rejecting.patientId)}'s request?</span>
+                <select value={rejectChoice} onChange={(e) => setRejectChoice(e.target.value)} required>
+                  <option value="">Select a reason</option>
+                  {REJECT_REASONS.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Note for the patient {rejectChoice === 'Other' ? '(required)' : '(optional)'}</span>
+                <input
+                  type="text"
+                  maxLength={200}
+                  value={rejectNote}
+                  onChange={(e) => setRejectNote(e.target.value)}
+                  placeholder="For example: Dr Ada visits on Mondays, please try that day"
+                />
+              </label>
+              <div className="form-actions">
+                <button type="submit" className="btn btn-danger">
+                  Reject request
+                </button>
+                <button type="button" className="btn btn-quiet" onClick={closeReject}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+      )}
 
       {canBook && (
         <section className="panel">
@@ -229,14 +438,20 @@ function Appointments() {
               <span>Date</span>
               <input
                 type="date"
-                min={todayString()}
+                min={todayLagos()}
                 value={date}
                 onChange={(e) => {
                   setDate(e.target.value);
                   setTime('');
                 }}
+                aria-invalid={dateError ? 'true' : undefined}
                 required
               />
+              {dateError && (
+                <small className="field-error" role="alert">
+                  {dateError}
+                </small>
+              )}
             </label>
 
             <label className="field">
@@ -245,14 +460,16 @@ function Appointments() {
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
                 required
-                disabled={!doctorId || !date || noVisitingHours}
+                disabled={!doctorId || !date || Boolean(dateError) || noVisitingHours || noTimesLeftToday}
               >
                 <option value="">
                   {noVisitingHours
                     ? 'This doctor does not visit on that day'
-                    : doctorId && date
-                      ? 'Select a time'
-                      : 'Pick a doctor and date first'}
+                    : noTimesLeftToday
+                      ? 'No times left today. Pick another day'
+                      : doctorId && date && !dateError
+                        ? 'Select a time'
+                        : 'Pick a doctor and date first'}
                 </option>
                 {slots.map((slot) => (
                   <option key={slot} value={slot} disabled={bookedTimes.includes(slot)}>
@@ -273,14 +490,17 @@ function Appointments() {
               </button>
             </div>
           </form>
+          <p className="muted" style={{ marginTop: '14px', marginBottom: 0 }}>
+            Appointments you book here are confirmed straight away. Only requests that patients make themselves wait for approval.
+          </p>
           {visiting && (
-            <p className="muted" style={{ marginTop: '14px', marginBottom: 0 }}>
+            <p className="muted" style={{ marginTop: '8px', marginBottom: 0 }}>
               Visiting doctor. Available: {describeSchedule(visiting.schedule)}. The consultation fee of{' '}
               {formatNaira(visiting.consultationFee)} is added to the patient's bill once the patient is checked in.
             </p>
           )}
           {!visiting && selectedDoctor && (
-            <p className="muted" style={{ marginTop: '14px', marginBottom: 0 }}>
+            <p className="muted" style={{ marginTop: '8px', marginBottom: 0 }}>
               {selectedDoctor.consultationFee > 0
                 ? `The consultation fee of ${formatNaira(selectedDoctor.consultationFee)} is added to the patient's bill once the patient is checked in.`
                 : 'No consultation fee is set for this doctor yet, so nothing will be billed for this visit.'}
@@ -338,7 +558,14 @@ function Appointments() {
                 <td>{formatDateTime(appt.appointmentDate)}</td>
                 <td>{appt.reason}</td>
                 <td>
-                  {appt.attendanceConfirmed ? (
+                  {appt.status === 'Pending' || appt.status === 'Rejected' ? (
+                    <>
+                      <StatusBadge status={appt.status} />
+                      {appt.status === 'Rejected' && appt.decisionNote && (
+                        <div className="notif-meta">{appt.decisionNote}</div>
+                      )}
+                    </>
+                  ) : appt.attendanceConfirmed ? (
                     <>
                       <span className="badge badge-completed">Completed</span>
                       <div className="notif-meta">

@@ -5,6 +5,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -15,6 +17,10 @@ public class AuthController {
     // Letters (any language) with single spaces, hyphens or apostrophes between names
     private static final Pattern NAME_PATTERN = Pattern.compile("^\\p{L}+(?:[ '-]\\p{L}+)*$");
     private static final Pattern PHONE_PATTERN = Pattern.compile("^\\+?\\d{7,15}$");
+
+    // Login lockout: this many wrong passwords in a row locks the account for LOCK_MINUTES
+    private static final int MAX_FAILED_ATTEMPTS = 5;
+    private static final long LOCK_MINUTES = 15;
 
     @Autowired
     private UserRepository userRepository;
@@ -75,12 +81,63 @@ public class AuthController {
 
         User user = username == null ? null : userRepository.findByUsername(username.trim());
 
-        if (user == null || password == null || !passwordEncoder.matches(password, user.getPassword())) {
-            request.setAttribute("auditActor", username == null || username.isBlank() ? "unknown" : username.trim());
-            request.setAttribute("auditDetail", "Failed login attempt");
-            request.setAttribute("auditAlways", true);
-            throw new ApiException(401, "Invalid username or password");
+        // Locked accounts are refused before the password is even checked
+        if (user != null && user.getLockedUntil() != null) {
+            Instant now = Instant.now();
+            if (now.isBefore(user.getLockedUntil())) {
+                long seconds = Duration.between(now, user.getLockedUntil()).getSeconds();
+                long minutes = Math.max(1, (seconds + 59) / 60);
+                request.setAttribute("auditActor", user.getUsername());
+                request.setAttribute("auditDetail", "Login refused: account is locked after too many wrong passwords");
+                request.setAttribute("auditAlways", true);
+                throw new ApiException(429, "Too many failed login attempts. This account is locked for another "
+                        + minutes + (minutes == 1 ? " minute" : " minutes")
+                        + ". You can also use Forgot password to unlock it now.");
+            }
+            // The lock has run out, so start counting again from zero
+            user.setLockedUntil(null);
+            user.setFailedLoginAttempts(0);
+            userRepository.save(user);
         }
+
+        if (user == null || password == null || !passwordEncoder.matches(password, user.getPassword())) {
+            String auditDetail = "Failed login attempt";
+            String message = "Invalid username or password";
+            int status = 401;
+
+            if (user != null) {
+                int attempts = user.getFailedLoginAttempts() + 1;
+                if (attempts >= MAX_FAILED_ATTEMPTS) {
+                    user.setFailedLoginAttempts(0);
+                    user.setLockedUntil(Instant.now().plus(Duration.ofMinutes(LOCK_MINUTES)));
+                    auditDetail = "Failed login attempt: account locked for " + LOCK_MINUTES
+                            + " minutes after " + MAX_FAILED_ATTEMPTS + " wrong passwords";
+                    message = "Too many failed login attempts. This account is locked for " + LOCK_MINUTES
+                            + " minutes. You can also use Forgot password to unlock it now.";
+                    status = 429;
+                } else {
+                    user.setFailedLoginAttempts(attempts);
+                    int left = MAX_FAILED_ATTEMPTS - attempts;
+                    message = "Invalid username or password. " + left
+                            + (left == 1 ? " attempt" : " attempts")
+                            + " left before this account is locked.";
+                }
+                userRepository.save(user);
+            }
+
+            request.setAttribute("auditActor", username == null || username.isBlank() ? "unknown" : username.trim());
+            request.setAttribute("auditDetail", auditDetail);
+            request.setAttribute("auditAlways", true);
+            throw new ApiException(status, message);
+        }
+
+        // Correct password: clear any earlier failed attempts
+        if (user.getFailedLoginAttempts() != 0 || user.getLockedUntil() != null) {
+            user.setFailedLoginAttempts(0);
+            user.setLockedUntil(null);
+            userRepository.save(user);
+        }
+
         if (!user.isEmailVerified()) {
             request.setAttribute("auditActor", user.getUsername());
             request.setAttribute("auditDetail", "Login blocked: email not verified yet");

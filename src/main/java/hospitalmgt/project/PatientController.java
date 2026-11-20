@@ -20,11 +20,17 @@ public class PatientController {
     public List<Patient> getEmergencyPatients() { return patientRepository.findByEmergencyPatientTrue(); }
 
     @PostMapping
-    public Patient addPatient(@RequestBody Patient patient) { return patientRepository.save(patient); }
+    public Patient addPatient(@RequestBody Patient patient) {
+        DateRules.requireValidBirthDate(patient.getDateOfBirth());
+        patient.setPatientNumber(null); // the system assigns the number
+        return patientRepository.save(patient);
+    }
 
     @PostMapping("/emergency")
     public Patient createEmergencyPatient(@RequestBody Patient patient) {
+        DateRules.requireValidBirthDate(patient.getDateOfBirth());
         patient.setId(null);
+        patient.setPatientNumber(null); // the system assigns the number
         patient.setEmergencyPatient(true);
         return patientRepository.save(patient);
     }
@@ -36,14 +42,17 @@ public class PatientController {
 
     @PutMapping("/{id}")
     public Patient updatePatient(@PathVariable String id, @RequestBody Patient incoming) {
+        DateRules.requireValidBirthDate(incoming.getDateOfBirth());
         Patient existing = patientRepository.findById(id).orElseThrow();
         incoming.setId(id);
+        incoming.setPatientNumber(existing.getPatientNumber()); // a patient keeps their number for life
         incoming.setEmergencyPatient(existing.isEmergencyPatient());
         return patientRepository.save(incoming);
     }
 
     @PutMapping("/{id}/medical-profile")
     public Patient updateMedicalProfile(@PathVariable String id, @RequestBody Patient incoming, HttpServletRequest request) {
+        DateRules.requireValidBirthDate(incoming.getDateOfBirth());
         Patient patient = patientRepository.findById(id).orElseThrow();
 
         // Reception staff may update contact and registration details, but not clinical information
@@ -119,6 +128,8 @@ public class PatientController {
     public Patient updateMyProfile(@RequestBody Patient incoming, HttpServletRequest request) {
         String patientId = (String) request.getAttribute("patientId");
         if (patientId == null) throw new ApiException(400, "No patient record is linked to this account.");
+
+        DateRules.requireValidBirthDate(incoming.getDateOfBirth());
 
         Patient patient = patientRepository.findById(patientId).orElseThrow();
         User user = currentUser(request);

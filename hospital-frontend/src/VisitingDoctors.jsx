@@ -7,6 +7,8 @@ import ScheduleEditor from './ScheduleEditor';
 import { useConfirm } from './ConfirmDialog';
 import { formatNaira } from './currency';
 import { describeSchedule, scheduleProblem } from './visiting';
+import { todayLagos } from './dates';
+import { PASSWORD_HINT } from './passwordRules';
 
 const EMPTY_FORM = {
   name: '',
@@ -54,6 +56,11 @@ function VisitingDoctors() {
     const problem = scheduleProblem(schedule);
     if (problem) {
       setError(problem);
+      return;
+    }
+
+    if (form.licenceExpiry && form.licenceExpiry < todayLagos()) {
+      setError('That licence has already expired. A current licence is required.');
       return;
     }
 
@@ -141,7 +148,7 @@ function VisitingDoctors() {
                 value={form.password}
                 onChange={set('password')}
                 autoComplete="new-password"
-                hint="At least 8 characters. The doctor must change it at first login."
+                hint={`${PASSWORD_HINT} The doctor must change it at first login.`}
                 required
                 minLength={8}
               />
@@ -173,7 +180,7 @@ function VisitingDoctors() {
               </label>
               <label className="field">
                 <span>Licence expiry date</span>
-                <input type="date" value={form.licenceExpiry} onChange={set('licenceExpiry')} required />
+                <input type="date" min={todayLagos()} value={form.licenceExpiry} onChange={set('licenceExpiry')} required />
               </label>
             </div>
             <label style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '14px' }}>

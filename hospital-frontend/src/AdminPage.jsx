@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import AppShell from './AppShell';
 import Patients from './Patients';
+import Families from './Families';
+import ReceptionQueue from './ReceptionQueue';
 import Doctors from './Doctors';
 import VisitingDoctors from './VisitingDoctors';
 import VisitingEarnings from './VisitingEarnings';
@@ -24,6 +26,8 @@ import LicenceChecks from './LicenceChecks';
 const NAV = [
   { key: 'dashboard', label: 'Dashboard' },
   { key: 'patients', label: 'Patients' },
+  { key: 'families', label: 'Families' },
+  { key: 'queue', label: 'Waiting room' },
   { key: 'emergency', label: 'Emergency Patients' },
   { key: 'receptionists', label: 'Staff applications' },
   { key: 'licences', label: 'Licence checks' },
@@ -40,7 +44,7 @@ const NAV = [
   { key: 'pharmacy', label: 'Pharmacy' },
   { key: 'prescriptions', label: 'Prescriptions' },
   { key: 'audit', label: 'Audit log' },
-  { key: 'reminders', label: 'Reminders' },
+  { key: 'reminders', label: 'Notifications' },
   { key: 'account', label: 'My account' },
 ];
 
@@ -57,6 +61,8 @@ function AdminPage({ onLogout }) {
     >
       {activeTab === 'dashboard' && <RoleDashboard />}
       {activeTab === 'patients' && <Patients />}
+      {activeTab === 'families' && <Families />}
+      {activeTab === 'queue' && <ReceptionQueue />}
       {activeTab === 'emergency' && <EmergencyPatients />}
       {activeTab === 'receptionists' && <ReceptionistRequests />}
       {activeTab === 'licences' && <LicenceChecks />}

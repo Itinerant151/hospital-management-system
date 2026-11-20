@@ -4,10 +4,12 @@ import AppShell from './AppShell';
 import RoleDashboard from './RoleDashboard';
 import MyProfile from './MyProfile';
 import MyAppointments from './MyAppointments';
+import MyQueue from './MyQueue';
 import Notifications from './Notifications';
 import MyVisitation from './MyVisitation';
 import AccountSettings from './AccountSettings';
 import MyBilling from './MyBilling';
+import MyFamily from './MyFamily';
 import MyPrescriptions from './MyPrescriptions';
 import MyAdmission from './MyAdmission';
 import PatientTimeline from './PatientTimeline';
@@ -17,12 +19,14 @@ const NAV = [
   { key: 'dashboard', label: 'Dashboard' },
   { key: 'profile', label: 'My profile' },
   { key: 'appointments', label: 'My appointments' },
+  { key: 'queue', label: 'My queue number' },
   { key: 'admission', label: 'My admission' },
   { key: 'history', label: 'My medical history' },
   { key: 'prescriptions', label: 'My prescriptions' },
   { key: 'lab-results', label: 'My lab results' },
   { key: 'visitation', label: 'Visitation' },
   { key: 'billing', label: 'My billing' },
+  { key: 'family', label: 'My family' },
   { key: 'notifications', label: 'Notifications' },
   { key: 'account', label: 'My account' },
 ];
@@ -78,6 +82,8 @@ function PatientPage({ onLogout }) {
 
       {activeTab === 'appointments' && <MyAppointments />}
 
+      {activeTab === 'queue' && <MyQueue />}
+
       {activeTab === 'admission' && <MyAdmission />}
 
       {activeTab === 'history' && (
@@ -101,6 +107,8 @@ function PatientPage({ onLogout }) {
       {activeTab === 'visitation' && <MyVisitation />}
 
       {activeTab === 'billing' && <MyBilling />}
+
+      {activeTab === 'family' && <MyFamily />}
 
       {activeTab === 'notifications' && <Notifications />}
 

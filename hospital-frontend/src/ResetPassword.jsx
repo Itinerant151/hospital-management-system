@@ -2,6 +2,7 @@ import { useState } from 'react';
 import api from './api';
 import AuthLayout from './AuthLayout';
 import PasswordField from './PasswordField';
+import { validatePassword, PASSWORD_HINT } from './passwordRules';
 
 function ResetPassword({ token, onDone }) {
   const [newPassword, setNewPassword] = useState('');
@@ -15,7 +16,8 @@ function ResetPassword({ token, onDone }) {
     setError('');
 
     const errors = {};
-    if (newPassword.length < 8) errors.newPassword = 'Use at least 8 characters.';
+    const rule = validatePassword(newPassword);
+    if (rule) errors.newPassword = rule;
     if (confirm !== newPassword) errors.confirm = 'Passwords do not match.';
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
@@ -52,7 +54,7 @@ function ResetPassword({ token, onDone }) {
             setFieldErrors((prev) => ({ ...prev, newPassword: '' }));
           }}
           autoComplete="new-password"
-          hint="At least 8 characters."
+          hint={PASSWORD_HINT}
           error={fieldErrors.newPassword}
         />
         <PasswordField

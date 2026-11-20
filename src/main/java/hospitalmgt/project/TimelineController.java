@@ -73,6 +73,9 @@ public class TimelineController {
         List<TimelineEvent> events = new ArrayList<>();
 
         for (Appointment a : appointmentRepository.findByPatientId(patientId)) {
+            // A request still waiting for approval, or one that was rejected, never became an appointment
+            if ("Pending".equals(a.getStatus()) || "Rejected".equals(a.getStatus())) continue;
+
             String doctor = doctorNames.getOrDefault(a.getDoctorId(), "a doctor");
             events.add(new TimelineEvent(
                     norm(a.getAppointmentDate()),

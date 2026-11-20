@@ -15,9 +15,11 @@ import java.util.*;
 public class IdCardController {
 
     private final MongoTemplate mongo;
+    private final ProfilePhotoRepository photos;
 
-    public IdCardController(MongoTemplate mongo) {
+    public IdCardController(MongoTemplate mongo, ProfilePhotoRepository photos) {
         this.mongo = mongo;
+        this.photos = photos;
     }
 
     // ---------- helpers ----------
@@ -59,10 +61,21 @@ public class IdCardController {
         }
     }
 
+    // Adds the approved passport photo, and where an upload stands, to a card
+    private void attachPhoto(Map<String, Object> card, String ownerType, String ownerId) {
+        ProfilePhoto photo = ownerId == null ? null : photos.findByOwnerTypeAndOwnerId(ownerType, ownerId);
+        card.put("photo", photo == null ? null : photo.getApprovedImage());
+        card.put("photoStatus", photo == null ? "NONE" : photo.status());
+        card.put("photoNote", photo == null ? null : photo.getRejectionReason());
+    }
+
     private Map<String, Object> patientCard(Patient p) {
         Map<String, Object> card = new LinkedHashMap<>();
+        Integer number = p.getPatientNumber();
         card.put("type", "PATIENT");
-        card.put("cardNumber", "MC-P-" + shortCode(p.getId()));
+        // Patients are identified by their short number (1001, 1002, ...)
+        card.put("cardNumber", number != null && number > 0 ? String.valueOf(number) : "MC-P-" + shortCode(p.getId()));
+        card.put("patientNumber", number);
         card.put("name", p.getName());
         card.put("gender", p.getGender());
         card.put("dateOfBirth", p.getDateOfBirth());
@@ -76,6 +89,7 @@ public class IdCardController {
         card.put("insuranceNumber", p.getInsuranceNumber());
         card.put("emergencyPatient", p.isEmergencyPatient());
         card.put("issuedOn", LocalDate.now().toString());
+        attachPhoto(card, "PATIENT", p.getId());
         return card;
     }
 
@@ -92,6 +106,7 @@ public class IdCardController {
         card.put("email", u.getEmail());
         card.put("phoneNumber", u.getPhoneNumber());
         card.put("issuedOn", LocalDate.now().toString());
+        attachPhoto(card, "STAFF", u.getId());
         return card;
     }
 
@@ -122,6 +137,7 @@ public class IdCardController {
         for (Patient p : mongo.findAll(Patient.class)) {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("id", p.getId());
+            row.put("patientNumber", p.getPatientNumber());
             row.put("name", p.getName());
             out.add(row);
         }

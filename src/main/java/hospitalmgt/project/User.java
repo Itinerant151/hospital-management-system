@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import java.time.Instant;
+
 @Document(collection = "users")
 public class User {
 
@@ -24,6 +26,13 @@ public class User {
     private boolean temporaryPassword = false;
     // Existing accounts count as verified; new signups are set to false until they enter the emailed code
     private boolean emailVerified = true;
+
+    // Login lockout: wrong passwords in a row, and when the lock ends (null = not locked).
+    // Older accounts without these fields simply start at 0 / null.
+    @JsonIgnore
+    private int failedLoginAttempts = 0;
+    @JsonIgnore
+    private Instant lockedUntil;
 
     // Professional licence details (doctors and laboratory staff).
     // All null for everyone else, and for accounts created before licence checks existed.
@@ -69,6 +78,11 @@ public class User {
     public void setTemporaryPassword(boolean temporaryPassword) { this.temporaryPassword = temporaryPassword; }
     public boolean isEmailVerified() { return emailVerified; }
     public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }
+
+    public int getFailedLoginAttempts() { return failedLoginAttempts; }
+    public void setFailedLoginAttempts(int failedLoginAttempts) { this.failedLoginAttempts = failedLoginAttempts; }
+    public Instant getLockedUntil() { return lockedUntil; }
+    public void setLockedUntil(Instant lockedUntil) { this.lockedUntil = lockedUntil; }
 
     public String getLicenceBody() { return licenceBody; }
     public void setLicenceBody(String licenceBody) { this.licenceBody = licenceBody; }

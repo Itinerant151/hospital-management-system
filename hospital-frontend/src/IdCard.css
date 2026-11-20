@@ -23,15 +23,49 @@
 .idc-tab.active { background: #0b5ed7; color: #fff; border-color: #0b5ed7; }
 .idc-select {
   width: 100%; padding: 8px; margin-bottom: 12px; color: #1a1a1a;
-  background: #fff; border: 1px solid #c8ccd0; border-radius: 6px;
+  background: #fff; border: 1px solid #c8ccd0; border-radius: 6px; box-sizing: border-box;
 }
 .idc-error { color: #b00020; margin: 8px 0; }
+.idc-ok { color: #146c43; margin: 8px 0; font-size: 14px; }
 .idc-hint { color: #555; font-size: 14px; margin: 8px 0; }
 .idc-print-btn {
   width: 100%; margin-top: 14px; padding: 10px; border: none; border-radius: 6px;
   background: #0b5ed7; color: #fff; font-weight: 600; cursor: pointer;
 }
 .idc-print-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Photo status, upload and approval */
+.idc-status {
+  font-size: 13px; margin: 10px 0 0; padding: 8px 10px; border-radius: 6px;
+  background: #fff4d6; color: #7a5200;
+}
+.idc-status-bad { background: #fde7e7; color: #9b1c1c; }
+.idc-actions { display: flex; gap: 8px; margin-top: 12px; }
+.idc-btn {
+  flex: 1; padding: 9px; border: 1px solid #c8ccd0; background: #f3f4f6; color: #1a1a1a;
+  border-radius: 6px; cursor: pointer; font-weight: 600;
+}
+.idc-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.idc-btn-primary { background: #0b5ed7; border-color: #0b5ed7; color: #fff; }
+.idc-btn-danger { background: #b00020; border-color: #b00020; color: #fff; }
+.idc-upload { border-top: 1px solid #dee2e6; margin-top: 14px; padding-top: 12px; }
+.idc-upload h4 { margin: 0 0 6px; color: #1a1a1a; }
+.idc-guide { margin: 6px 0 10px; padding-left: 18px; font-size: 13px; color: #333; }
+.idc-checks { list-style: none; padding: 0; margin: 10px 0; }
+.idc-checks li { font-size: 13px; padding: 3px 0; }
+.idc-check-ok { color: #146c43; }
+.idc-check-bad { color: #b00020; }
+.idc-preview {
+  display: block; width: 140px; height: auto; margin: 8px auto;
+  border: 1px solid #c8ccd0; border-radius: 6px;
+}
+.idc-queue-item {
+  display: flex; gap: 12px; border: 1px solid #dee2e6; border-radius: 8px;
+  padding: 10px; margin-bottom: 10px;
+}
+.idc-queue-photo {
+  width: 84px; height: 108px; object-fit: cover; border-radius: 6px; flex: none; background: #e9ecef;
+}
 
 /* The card itself */
 .idc-card {
@@ -53,10 +87,11 @@
 .idc-alert { background: #dc3545; color: #fff; font-size: 12px; font-weight: 700; text-align: center; padding: 4px; }
 .idc-body { display: flex; gap: 14px; padding: 16px; }
 .idc-photo {
-  width: 76px; height: 92px; flex: none; border-radius: 8px; background: #e9ecef;
+  width: 72px; height: 93px; flex: none; border-radius: 6px; background: #e9ecef; overflow: hidden;
   display: flex; align-items: center; justify-content: center;
   font-size: 28px; font-weight: 700; color: var(--idc-accent);
 }
+.idc-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .idc-info { flex: 1; min-width: 0; }
 .idc-name { font-size: 18px; font-weight: 700; margin-bottom: 6px; word-break: break-word; }
 .idc-row { font-size: 13px; margin: 2px 0; display: flex; gap: 6px; }

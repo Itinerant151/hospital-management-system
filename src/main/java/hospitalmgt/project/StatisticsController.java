@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -34,10 +35,15 @@ public class StatisticsController {
 
         stats.put("totalPatients", patientRepository.count());
         stats.put("totalDoctors", doctorRepository.count());
-        stats.put("totalAppointments", appointmentRepository.count());
+
+        // Requests waiting for approval, and requests that were rejected, are not appointments
+        List<Appointment> appointments = appointmentRepository.findAll().stream()
+                .filter(a -> !"Pending".equals(a.getStatus()) && !"Rejected".equals(a.getStatus()))
+                .toList();
+        stats.put("totalAppointments", appointments.size());
 
         String today = LocalDate.now().toString(); // e.g. "2026-09-22"
-        long appointmentsToday = appointmentRepository.findAll().stream()
+        long appointmentsToday = appointments.stream()
                 .filter(a -> a.getAppointmentDate() != null && a.getAppointmentDate().startsWith(today))
                 .count();
         stats.put("appointmentsToday", appointmentsToday);

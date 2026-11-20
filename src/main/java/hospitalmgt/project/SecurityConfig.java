@@ -120,6 +120,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/patients/by-doctor/**").hasAnyRole("DOCTOR", "ADMIN", "RECEPTIONIST")
                         .requestMatchers(HttpMethod.GET, "/patients/*/account").hasAnyRole("DOCTOR", "ADMIN", "RECEPTIONIST")
                         .requestMatchers(HttpMethod.POST, "/patients/*/account").hasAnyRole("DOCTOR", "ADMIN", "RECEPTIONIST")
+                        .requestMatchers(HttpMethod.PUT, "/patients/*/account").hasAnyRole("DOCTOR", "ADMIN", "RECEPTIONIST")
                         .requestMatchers(HttpMethod.PUT, "/patients/*/assign-doctor").hasAnyRole("ADMIN", "RECEPTIONIST")
                         .requestMatchers(HttpMethod.GET, "/patients/*").hasAnyRole("ADMIN", "DOCTOR", "RECEPTIONIST")
                         .requestMatchers(HttpMethod.PUT, "/patients/*/medical-profile").hasAnyRole("DOCTOR", "ADMIN", "RECEPTIONIST")
@@ -130,6 +131,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/appointments").hasAnyRole("ADMIN", "RECEPTIONIST")
                         .requestMatchers(HttpMethod.POST, "/appointments").hasAnyRole("PATIENT", "RECEPTIONIST")
                         .requestMatchers(HttpMethod.DELETE, "/appointments/**").hasAnyRole("PATIENT", "ADMIN", "RECEPTIONIST")
+                        .requestMatchers(HttpMethod.PUT, "/appointments/*/approve").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/appointments/*/reject").hasRole("ADMIN")
                         .requestMatchers("/appointments/**").hasAnyRole("ADMIN", "RECEPTIONIST")
                         .requestMatchers(HttpMethod.GET, "/api/reminders/inbox/**").hasAnyRole("PATIENT", "DOCTOR", "ADMIN", "RECEPTIONIST")
                         .requestMatchers(HttpMethod.PUT, "/api/reminders/*/read").hasAnyRole("PATIENT", "DOCTOR", "ADMIN", "RECEPTIONIST")
@@ -168,6 +171,21 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/timeline/patient/*").hasAnyRole("DOCTOR", "ADMIN")
                         .requestMatchers("/api/audit/**").hasRole("ADMIN")
                         .requestMatchers("/api/admin/export").hasRole("ADMIN")
+
+                        /*
+                         * Waiting room queue
+                         */
+                        .requestMatchers(HttpMethod.POST, "/api/queue/join").hasAnyRole("ADMIN", "RECEPTIONIST")
+                        .requestMatchers(HttpMethod.GET, "/api/queue/today").hasAnyRole("ADMIN", "RECEPTIONIST")
+                        .requestMatchers(HttpMethod.GET, "/api/queue/mine").hasRole("PATIENT")
+                        .requestMatchers(HttpMethod.GET, "/api/queue/doctor").hasRole("DOCTOR")
+                        .requestMatchers(HttpMethod.PUT, "/api/queue/call-next").hasRole("DOCTOR")
+                        .requestMatchers(HttpMethod.PUT, "/api/queue/*/call").hasRole("DOCTOR")
+                        .requestMatchers(HttpMethod.PUT, "/api/queue/*/start").hasRole("DOCTOR")
+                        .requestMatchers(HttpMethod.PUT, "/api/queue/*/done").hasRole("DOCTOR")
+                        .requestMatchers(HttpMethod.PUT, "/api/queue/*/no-show").hasAnyRole("DOCTOR", "ADMIN", "RECEPTIONIST")
+                        .requestMatchers(HttpMethod.DELETE, "/api/queue/*").hasAnyRole("ADMIN", "RECEPTIONIST")
+
                         .requestMatchers("/api/frontdesk/**").hasAnyRole("ADMIN", "RECEPTIONIST")
                         .requestMatchers(HttpMethod.POST, "/api/visitation/walk-in").hasAnyRole("ADMIN", "RECEPTIONIST")
                         .requestMatchers(HttpMethod.GET, "/api/visitation/account-patients").hasAnyRole("ADMIN", "RECEPTIONIST")

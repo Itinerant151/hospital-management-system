@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from './api';
 import PasswordField from './PasswordField';
+import { validatePassword, PASSWORD_HINT } from './passwordRules';
 
 // onPasswordChanged is optional: the patient page uses it to hide its "temporary password" banner
 function AccountSettings({ onPasswordChanged }) {
@@ -20,6 +21,7 @@ function AccountSettings({ onPasswordChanged }) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [pwMessage, setPwMessage] = useState('');
   const [pwError, setPwError] = useState('');
+  const [pwFieldError, setPwFieldError] = useState('');
 
   useEffect(() => {
     loadAccount();
@@ -68,13 +70,19 @@ function AccountSettings({ onPasswordChanged }) {
     e.preventDefault();
     setPwMessage('');
     setPwError('');
+    setPwFieldError('');
 
     if (!oldPassword) {
       setPwError('Enter your current password.');
       return;
     }
-    if (newPassword.length < 8) {
-      setPwError('The new password must be at least 8 characters.');
+    const rule = validatePassword(newPassword);
+    if (rule) {
+      setPwFieldError(rule);
+      return;
+    }
+    if (newPassword === oldPassword) {
+      setPwFieldError('Choose a password that is different from your current one.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -195,9 +203,11 @@ function AccountSettings({ onPasswordChanged }) {
             onChange={(e) => {
               setNewPassword(e.target.value);
               setPwError('');
+              setPwFieldError('');
             }}
             autoComplete="new-password"
-            hint="At least 8 characters."
+            hint={PASSWORD_HINT}
+            error={pwFieldError}
           />
           <PasswordField
             label="Confirm new password"

@@ -36,7 +36,9 @@ export default function IdCard({ card }) {
       )}
 
       <div className="idc-body">
-        <div className="idc-photo">{initials}</div>
+        <div className="idc-photo">
+          {card.photo ? <img src={card.photo} alt={`Passport photo of ${card.name}`} /> : initials}
+        </div>
         <div className="idc-info">
           <div className="idc-name">{card.name}</div>
           {isPatient ? (
@@ -61,7 +63,7 @@ export default function IdCard({ card }) {
       </div>
 
       <div className="idc-footer">
-        <span className="idc-number">{card.cardNumber}</span>
+        <span className="idc-number">{isPatient ? `ID ${card.cardNumber}` : card.cardNumber}</span>
         <span>Issued: {card.issuedOn}</span>
       </div>
     </div>

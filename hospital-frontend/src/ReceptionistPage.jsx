@@ -2,7 +2,9 @@ import { useState } from 'react';
 import AppShell from './AppShell';
 import RoleDashboard from './RoleDashboard';
 import FrontDesk from './FrontDesk';
+import ReceptionQueue from './ReceptionQueue';
 import Patients from './Patients';
+import Families from './Families';
 import Appointments from './Appointments';
 import DoctorDirectory from './DoctorDirectory';
 import VisitingDoctors from './VisitingDoctors';
@@ -19,7 +21,9 @@ import AccountSettings from './AccountSettings';
 const NAV = [
   { key: 'dashboard', label: 'Dashboard' },
   { key: 'frontdesk', label: 'Front desk' },
+  { key: 'queue', label: 'Waiting room' },
   { key: 'patients', label: 'Patients' },
+  { key: 'families', label: 'Families' },
   { key: 'appointments', label: 'Appointments' },
   { key: 'doctors', label: 'Doctors' },
   { key: 'visiting', label: 'Visiting doctors' },
@@ -49,7 +53,11 @@ function ReceptionistPage({ onLogout }) {
 
       {activeTab === 'frontdesk' && <FrontDesk />}
 
+      {activeTab === 'queue' && <ReceptionQueue />}
+
       {activeTab === 'patients' && <Patients />}
+
+      {activeTab === 'families' && <Families />}
 
       {activeTab === 'appointments' && (
         <Appointments />

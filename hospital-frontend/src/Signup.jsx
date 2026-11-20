@@ -2,6 +2,8 @@ import { useState } from 'react';
 import api from './api';
 import AuthLayout from './AuthLayout';
 import PasswordField from './PasswordField';
+import { validatePassword, PASSWORD_HINT } from './passwordRules';
+import { todayLagos } from './dates';
 
 // Letters (any language) with single spaces, hyphens or apostrophes between names.
 const NAME_PATTERN = /^\p{L}+(?:[ '-]\p{L}+)*$/u;
@@ -58,11 +60,11 @@ function validateLicenceNumber(value) {
 
 function validateLicenceExpiry(value) {
   if (!value) return 'Enter the expiry date shown on your licence.';
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLagos();
   if (value < today) return 'That licence has already expired. A current licence is required.';
-  const limit = new Date();
-  limit.setFullYear(limit.getFullYear() + 10);
-  if (value > limit.toISOString().slice(0, 10)) return 'Check the expiry date. It is more than 10 years away.';
+  const [year, month, day] = today.split('-');
+  const limit = `${Number(year) + 10}-${month}-${day}`;
+  if (value > limit) return 'Check the expiry date. It is more than 10 years away.';
   return '';
 }
 
@@ -124,12 +126,13 @@ function Signup({ onSignupSuccess }) {
     const errors = {
       name: validateName(cleanName),
       email: validateEmail(cleanEmail),
+      password: validatePassword(password),
       phone: needsPhone ? validatePhone(phoneNumber) : '',
       licenceNumber: needsLicence ? validateLicenceNumber(licenceNumber) : '',
       licenceExpiry: needsLicence ? validateLicenceExpiry(licenceExpiry) : '',
     };
     setFieldErrors(errors);
-    if (errors.name || errors.email || errors.phone || errors.licenceNumber || errors.licenceExpiry) {
+    if (Object.values(errors).some(Boolean)) {
       setError('Please fix the highlighted fields and try again.');
       return;
     }
@@ -219,10 +222,13 @@ function Signup({ onSignupSuccess }) {
         </label>
         <PasswordField
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            if (fieldErrors.password) setFieldError('password', validatePassword(e.target.value));
+          }}
           autoComplete="new-password"
-          hint="At least 8 characters."
-          minLength={8}
+          hint={PASSWORD_HINT}
+          error={fieldErrors.password}
           required
         />
         <label className="field">
@@ -320,6 +326,7 @@ function Signup({ onSignupSuccess }) {
               <span>Licence expiry date</span>
               <input
                 type="date"
+                min={todayLagos()}
                 value={licenceExpiry}
                 onChange={(e) => {
                   setLicenceExpiry(e.target.value);

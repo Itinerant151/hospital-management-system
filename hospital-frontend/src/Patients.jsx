@@ -29,8 +29,14 @@ function Patients() {
         api.get('/doctors'),
       ]);
 
-      setPatients(patientsResponse.data);
-      setFiltered(patientsResponse.data);
+      // idText lets the search box find a patient by number
+      const list = patientsResponse.data.map((patient) => ({
+        ...patient,
+        idText: patient.patientNumber ? String(patient.patientNumber) : '',
+      }));
+
+      setPatients(list);
+      setFiltered(list);
       setDoctors(doctorsResponse.data);
     } catch (err) {
       console.error('Failed to load patients:', err);
@@ -124,15 +130,16 @@ function Patients() {
 
       <SearchFilter
         data={patients}
-        fields={['name', 'diagnosis', 'gender', 'bloodGroup', 'phoneNumber']}
+        fields={['idText', 'name', 'diagnosis', 'gender', 'bloodGroup', 'phoneNumber']}
         onFiltered={setFiltered}
-        placeholder="Search by name, phone, diagnosis, gender or blood group..."
+        placeholder="Search by ID, name, phone, diagnosis, gender or blood group..."
       />
 
       <div className="table-wrap">
         <table>
           <thead>
             <tr>
+              <th>ID</th>
               <th>Name</th>
               <th>Age</th>
               <th>Gender</th>
@@ -146,7 +153,7 @@ function Patients() {
           <tbody>
             {filtered.length === 0 && (
               <tr>
-                <td className="empty" colSpan="7">
+                <td className="empty" colSpan="8">
                   No patients match your search.
                 </td>
               </tr>
@@ -154,6 +161,7 @@ function Patients() {
 
             {filtered.map((patient) => (
               <tr key={patient.id}>
+                <td>{patient.patientNumber || <span className="muted">—</span>}</td>
                 <td>{patient.name}</td>
                 <td>{patient.age}</td>
                 <td>{patient.gender}</td>

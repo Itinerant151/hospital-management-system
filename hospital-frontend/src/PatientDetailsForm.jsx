@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { todayLagos, futureDateMessage } from './dates';
 
 const EMPTY = {
   name: '',
@@ -25,6 +26,21 @@ const EMPTY = {
   notes: '',
 };
 
+// The oldest date of birth the server accepts (130 years back)
+function oldestBirthDate() {
+  const [year, month, day] = todayLagos().split('-');
+  return `${Number(year) - 130}-${month}-${day}`;
+}
+
+// An error message for a date of birth that is not allowed, or an empty string
+function birthDateMessage(value) {
+  if (!value) return '';
+  const future = futureDateMessage(value);
+  if (future) return future;
+  if (value < oldestBirthDate()) return 'Check the date of birth. It is more than 130 years ago.';
+  return '';
+}
+
 function PatientDetailsForm({
   patient,
   onSave,
@@ -33,6 +49,9 @@ function PatientDetailsForm({
   allowMedicalHistory = false,
 }) {
   const [form, setForm] = useState(EMPTY);
+  const [submitError, setSubmitError] = useState('');
+
+  const dobError = birthDateMessage(form.dateOfBirth);
 
   useEffect(() => {
     if (patient) {
@@ -51,6 +70,7 @@ function PatientDetailsForm({
   }, [patient]);
 
   const update = (field, value) => {
+    setSubmitError('');
     setForm((prev) => ({
       ...prev,
       [field]: value,
@@ -59,6 +79,12 @@ function PatientDetailsForm({
 
   const submit = async (e) => {
     e.preventDefault();
+    setSubmitError('');
+
+    if (dobError) {
+      setSubmitError(dobError);
+      return;
+    }
 
     const data = {
       ...form,
@@ -71,7 +97,11 @@ function PatientDetailsForm({
       delete data.notes;
     }
 
-    await onSave(data);
+    try {
+      await onSave(data);
+    } catch (err) {
+      setSubmitError(err.response?.data?.message || 'Could not save. Please try again.');
+    }
   };
 
   return (
@@ -115,9 +145,17 @@ function PatientDetailsForm({
         <span>Date of birth</span>
         <input
           type="date"
+          min={oldestBirthDate()}
+          max={todayLagos()}
           value={form.dateOfBirth}
           onChange={(e) => update('dateOfBirth', e.target.value)}
+          aria-invalid={dobError ? 'true' : undefined}
         />
+        {dobError && (
+          <small className="field-error" role="alert">
+            {dobError}
+          </small>
+        )}
       </label>
 
       <label className="field">
@@ -295,6 +333,12 @@ function PatientDetailsForm({
             placeholder="Doctor's clinical observations and treatment notes"
           />
         </label>
+      )}
+
+      {submitError && (
+        <p className="alert alert-error field-full" role="alert">
+          {submitError}
+        </p>
       )}
 
       <div className="form-actions">

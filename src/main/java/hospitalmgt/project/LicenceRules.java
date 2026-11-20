@@ -68,7 +68,7 @@ public final class LicenceRules {
         if (date == null) {
             throw new ApiException(400, "Enter the licence expiry date.");
         }
-        LocalDate today = LocalDate.now();
+        LocalDate today = DateRules.today();
         if (date.isBefore(today)) {
             throw new ApiException(400, "That licence has already expired. A current licence is required.");
         }
@@ -83,7 +83,7 @@ public final class LicenceRules {
         if (status == null) return null;
         if ("VERIFIED".equals(status)) {
             LocalDate expiry = parseDate(u.getLicenceExpiry());
-            if (expiry != null && expiry.isBefore(LocalDate.now())) return "EXPIRED";
+            if (expiry != null && expiry.isBefore(DateRules.today())) return "EXPIRED";
         }
         return status;
     }

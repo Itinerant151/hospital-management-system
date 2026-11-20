@@ -9,6 +9,9 @@ public class Patient {
     @Id
     private String id;
 
+    // The short number people use (1001, 1002, ...). The system assigns it; it is never typed in.
+    private Integer patientNumber;
+
     private String name;
     private int age;
     private String gender;
@@ -48,6 +51,8 @@ public class Patient {
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
+    public Integer getPatientNumber() { return patientNumber; }
+    public void setPatientNumber(Integer patientNumber) { this.patientNumber = patientNumber; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
     public int getAge() { return age; }

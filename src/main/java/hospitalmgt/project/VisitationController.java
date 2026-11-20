@@ -74,6 +74,9 @@ public class VisitationController {
             throw new ApiException(400, "Visitor name, visit date and time slot are required.");
         }
 
+        // A visit can't be booked in the past: the day must be today or later, and today's slot must still be ahead
+        DateRules.requireNotInPast(visitDate, timeSlot);
+
         Visitor visitor = new Visitor(
                 patientId, visitorName, clean(body.get("phoneNumber")),
                 clean(body.get("relation")), visitDate, timeSlot, "Scheduled"
