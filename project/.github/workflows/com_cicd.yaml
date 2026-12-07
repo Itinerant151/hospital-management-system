@@ -10,7 +10,7 @@ on:
       - main
       - develop
 
-jobs:
+jobs: 
   backend:
     name: Backend - Build & Test
     runs-on: ubuntu-latest
